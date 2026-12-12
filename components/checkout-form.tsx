@@ -8,6 +8,7 @@ import { useFormAction } from '@/lib/use-form-action'
 import { useCart } from '@/components/cart-provider'
 import { useCartSync } from '@/components/use-cart-sync'
 import { useI18n } from '@/components/i18n-provider'
+import { ImageInput } from '@/components/image-input'
 import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -131,17 +132,8 @@ export function CheckoutForm({ methods, defaultName }: { methods: PaymentMethod[
             )
           })}
           {method?.requiresReference && (
-            <div className="flex flex-col gap-2 sm:max-w-sm">
-              <Label htmlFor="paymentReference">{t('checkout.reference')}</Label>
-              <Input
-                id="paymentReference"
-                name="paymentReference"
-                required
-                maxLength={80}
-                dir="ltr"
-                placeholder={t('checkout.referencePlaceholder')}
-                className="text-start"
-              />
+            <div className="sm:max-w-sm">
+              <ImageInput name="paymentProof" label={t('checkout.proof')} hint={t('checkout.proofHint')} required />
             </div>
           )}
         </fieldset>

@@ -99,7 +99,7 @@ export const listings = pgTable('listings', {
 export const images = pgTable('images', {
   id: text('id').primaryKey(),
   userId: text('userId').notNull(),
-  kind: text('kind').notNull(), // 'listing' | 'id'
+  kind: text('kind').notNull(), // 'listing' | 'id' | 'proof'
   mimeType: text('mimeType').notNull(),
   data: bytea('data').notNull(),
   createdAt: timestamp('createdAt').notNull().defaultNow(),
@@ -130,6 +130,10 @@ export const orders = pgTable('orders', {
   paymentMethodCode: text('paymentMethodCode').notNull(),
   paymentMethodName: text('paymentMethodName').notNull(),
   paymentReference: text('paymentReference'),
+  // Buyer's screenshot of the wallet / InstaPay transfer (private: admin + that buyer).
+  paymentProofImageId: text('paymentProofImageId'),
+  // Set when the admin rejects the screenshot; cleared when the buyer sends a new one.
+  paymentRejectReason: text('paymentRejectReason'),
   paymentStatus: text('paymentStatus').notNull().default('unpaid'), // unpaid | paid | refunded
   status: text('status').notNull().default('placed'), // placed | confirmed | shipped | delivered | cancelled
   total: integer('total').notNull(),
@@ -180,3 +184,14 @@ export type Order = typeof orders.$inferSelect
 export type OrderItem = typeof orderItems.$inferSelect
 export const ORDER_STATUSES = ['placed', 'confirmed', 'shipped', 'delivered', 'cancelled'] as const
 export const PAYMENT_STATUSES = ['unpaid', 'paid', 'refunded'] as const
+
+export const notifications = pgTable('notifications', {
+  id: serial('id').primaryKey(),
+  userId: text('userId').notNull(),
+  kind: text('kind').notNull(), // 'admin' | 'pay' | 'rejected'
+  body: text('body').notNull().default(''),
+  orderId: integer('orderId'),
+  dedupeKey: text('dedupeKey').unique(),
+  readAt: timestamp('readAt'),
+  createdAt: timestamp('createdAt').notNull().defaultNow(),
+})

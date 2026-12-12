@@ -143,9 +143,9 @@ CREATE INDEX IF NOT EXISTS "listings_status_idx" ON "listings" ("status");
 -- Account details are intentionally empty: the admin must enter the real wallet / account numbers.
 INSERT INTO "payment_methods" ("code","nameEn","nameAr","instructionsEn","instructionsAr","requiresReference","enabled","sortOrder") VALUES
  ('cod','Cash on delivery','الدفع عند الاستلام','Pay in cash when your order arrives.','ادفع نقدًا عند وصول طلبك.',false,true,1),
- ('vodafone-cash','Vodafone Cash','فودافون كاش','Send the order total to the wallet shown below, then enter the transaction reference.','حوّل إجمالي الطلب إلى المحفظة الموضحة أدناه، ثم اكتب رقم العملية المرجعي.',true,true,2),
- ('instapay','InstaPay','إنستا باي','Send the order total to the InstaPay address shown below, then enter the transaction reference.','حوّل إجمالي الطلب إلى عنوان إنستا باي الموضح أدناه، ثم اكتب رقم العملية المرجعي.',true,true,3),
- ('bank-transfer','Bank transfer','تحويل بنكي','Transfer the order total to the bank account shown below, then enter the transfer reference.','حوّل إجمالي الطلب إلى الحساب البنكي الموضح أدناه، ثم اكتب رقم التحويل المرجعي.',true,false,4)
+ ('vodafone-cash','Vodafone Cash','فودافون كاش','Send the order total to the wallet shown below, then upload a screenshot of the transfer.','حوّل إجمالي الطلب إلى المحفظة الموضحة أدناه، ثم ارفع صورة (سكرين شوت) لإيصال التحويل.',true,true,2),
+ ('instapay','InstaPay','إنستا باي','Send the order total to the InstaPay address shown below, then upload a screenshot of the transfer.','حوّل إجمالي الطلب إلى عنوان إنستا باي الموضح أدناه، ثم ارفع صورة (سكرين شوت) لإيصال التحويل.',true,true,3),
+ ('bank-transfer','Bank transfer','تحويل بنكي','Transfer the order total to the bank account shown below, then upload a screenshot of the transfer.','حوّل إجمالي الطلب إلى الحساب البنكي الموضح أدناه، ثم ارفع صورة (سكرين شوت) لإيصال التحويل.',true,false,4)
 ON CONFLICT ("code") DO NOTHING;
 
 -- ===== Update: discounts, primary admin, email verification codes =====
@@ -181,3 +181,24 @@ CREATE TABLE IF NOT EXISTS "email_codes" (
   "windowStart" timestamp NOT NULL DEFAULT now(),
   "sentInWindow" integer NOT NULL DEFAULT 1
 );
+
+-- ===== Update: payment screenshot instead of a reference number =====
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "paymentProofImageId" text;
+-- Fix the old wording in existing payment methods (only that phrase; other admin edits are kept).
+UPDATE "payment_methods" SET
+  "instructionsEn" = replace(replace("instructionsEn", 'enter the transaction reference', 'upload a screenshot of the transfer'), 'enter the transfer reference', 'upload a screenshot of the transfer'),
+  "instructionsAr" = replace(replace("instructionsAr", 'اكتب رقم العملية المرجعي', 'ارفع صورة (سكرين شوت) لإيصال التحويل'), 'اكتب رقم التحويل المرجعي', 'ارفع صورة (سكرين شوت) لإيصال التحويل');
+ALTER TABLE "orders" ADD COLUMN IF NOT EXISTS "paymentRejectReason" text;
+
+-- ===== Update: in-site notifications =====
+CREATE TABLE IF NOT EXISTS "notifications" (
+  "id" serial PRIMARY KEY,
+  "userId" text NOT NULL REFERENCES "user"("id") ON DELETE CASCADE,
+  "kind" text NOT NULL,            -- 'admin' | 'pay' | 'rejected'
+  "body" text NOT NULL DEFAULT '',
+  "orderId" integer,
+  "dedupeKey" text UNIQUE,         -- stops the same reminder twice a day
+  "readAt" timestamp,
+  "createdAt" timestamp NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS "notifications_user_idx" ON "notifications" ("userId", "createdAt");

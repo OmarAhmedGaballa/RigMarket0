@@ -9,6 +9,7 @@ const SECTIONS = [
   { key: 'sales', href: '/admin/sales', label: 'admin.nav.sales' },
   { key: 'payments', href: '/admin/payments', label: 'admin.nav.payments' },
   { key: 'settings', href: '/admin/settings', label: 'admin.nav.settings' },
+  { key: 'notifications', href: '/admin/notifications', label: 'nt.title' },
 ] as const
 
 export async function AdminNav({ active }: { active: (typeof SECTIONS)[number]['key'] }) {

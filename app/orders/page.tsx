@@ -37,6 +37,9 @@ export default async function OrdersPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <OrderStatusBadge status={o.status} />
                   <PaymentStatusBadge status={o.paymentStatus} />
+                  {o.paymentRejectReason && o.paymentStatus === 'unpaid' && o.status !== 'cancelled' && (
+                    <span className="text-xs font-medium text-destructive">{t('orders.proofRejected')}</span>
+                  )}
                   <span className="font-mono font-semibold text-primary">{formatPrice(o.total, locale)}</span>
                 </div>
               </Link>

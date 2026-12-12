@@ -1,14 +1,14 @@
 import Link from 'next/link'
-import { MessageCircle } from 'lucide-react'
+import { Mail, MessageCircle } from 'lucide-react'
 import { CATEGORIES, categoryName } from '@/lib/categories'
-import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, whatsappLink } from '@/lib/config'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, emailLink, whatsappLink } from '@/lib/config'
 import { getI18n } from '@/lib/i18n/server'
 import { buttonVariants } from '@/components/ui/button'
 
 export async function SiteFooter() {
   const { t, locale } = await getI18n()
   return (
-    <footer className="mt-16 border-t pb-20 sm:pb-0">
+    <footer className="mt-16 border-t pb-[calc(8rem+env(safe-area-inset-bottom,0px))]">
       <div className="mx-auto grid max-w-7xl gap-8 px-4 py-10 md:grid-cols-[1.2fr_1.4fr_1fr] md:px-6">
         <div className="max-w-sm">
           <p className="font-semibold">RigMarket</p>
@@ -29,26 +29,32 @@ export async function SiteFooter() {
           <p className="mt-2 font-mono text-lg font-semibold" dir="ltr">
             {SUPPORT_WHATSAPP_DISPLAY}
           </p>
-          <a
-            href={whatsappLink(t('wa.greeting'))}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={buttonVariants({ variant: 'outline', className: 'mt-3' })}
-          >
-            <MessageCircle aria-hidden="true" />
-            {t('footer.support.cta')}
-          </a>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <a
+              href={whatsappLink(t('wa.greeting'))}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={buttonVariants({ variant: 'outline' })}
+            >
+              <MessageCircle aria-hidden="true" />
+              {t('footer.support.cta')}
+            </a>
+            <a href={emailLink(t('wa.greeting'))} className={buttonVariants({ variant: 'outline' })}>
+              <Mail aria-hidden="true" />
+              {t('footer.support.emailCta')}
+            </a>
+          </div>
         </div>
       </div>
       <div className="border-t">
-        <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-4 text-sm text-muted-foreground md:px-6">
-          <p>© {new Date().getFullYear()} RigMarket</p>
-          <nav aria-label={t('legal.nav')} className="flex flex-wrap gap-x-5 gap-y-1">
+        <div className="mx-auto flex max-w-7xl flex-col items-center gap-2 px-4 py-4 text-center text-sm text-muted-foreground md:px-6">
+          <nav aria-label={t('legal.nav')} className="flex flex-wrap justify-center gap-x-5 gap-y-2">
             <Link href="/privacy" className="hover:text-foreground">{t('legal.privacy')}</Link>
             <Link href="/terms" className="hover:text-foreground">{t('legal.terms')}</Link>
             <Link href="/data-deletion" className="hover:text-foreground">{t('legal.dataDeletion')}</Link>
-            <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="hover:text-foreground">{SUPPORT_EMAIL}</a>
+            <a href={emailLink()} dir="ltr" className="hover:text-foreground">{SUPPORT_EMAIL}</a>
           </nav>
+          <p>© {new Date().getFullYear()} RigMarket</p>
         </div>
       </div>
     </footer>

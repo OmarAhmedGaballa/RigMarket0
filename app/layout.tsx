@@ -3,7 +3,7 @@ import type { Metadata, Viewport } from 'next'
 import { Geist, Geist_Mono, IBM_Plex_Sans_Arabic } from 'next/font/google'
 import { SiteHeader } from '@/components/site-header'
 import { SiteFooter } from '@/components/site-footer'
-import { WhatsAppButton } from '@/components/whatsapp-button'
+import { SupportButtons } from '@/components/whatsapp-button'
 import { ThemeProvider } from '@/components/theme-provider'
 import { I18nProvider } from '@/components/i18n-provider'
 import { CartProvider } from '@/components/cart-provider'
@@ -70,8 +70,8 @@ export default async function RootLayout({
               <SiteHeader />
               <main className="flex-1">{children}</main>
               <SiteFooter />
-              <WhatsAppButton />
-              <Toaster dir={dir === 'rtl' ? 'rtl' : 'ltr'} position="top-center" />
+              <SupportButtons />
+              <Toaster dir={dir} position="top-center" />
             </CartProvider>
           </I18nProvider>
         </ThemeProvider>

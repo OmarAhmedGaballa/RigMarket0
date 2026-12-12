@@ -1,6 +1,6 @@
 import Image from 'next/image'
 import Link from 'next/link'
-import { ArrowRight, BadgeCheck, ShieldCheck, ShoppingBag } from 'lucide-react'
+import { ArrowRight, BadgeCheck, ShieldCheck, ShoppingBag, Tag } from 'lucide-react'
 import { CATEGORIES, CATEGORY_GROUPS, categoryName, groupName } from '@/lib/categories'
 import { getApprovedCountsByCategory, getApprovedListings } from '@/lib/queries'
 import { getI18n } from '@/lib/i18n/server'
@@ -19,13 +19,14 @@ export default async function HomePage() {
     { icon: ShieldCheck, title: t('home.f1.title'), text: t('home.f1.text') },
     { icon: ShoppingBag, title: t('home.f2.title'), text: t('home.f2.text') },
     { icon: BadgeCheck, title: t('home.f3.title'), text: t('home.f3.text') },
+    { icon: Tag, title: t('home.f4.title'), text: t('home.f4.text') },
   ]
 
   return (
     <>
       <section className="relative overflow-hidden border-b">
         <Image
-          src="/images/hero.png"
+          src="/images/hero.webp"
           alt=""
           fill
           priority
@@ -50,13 +51,13 @@ export default async function HomePage() {
         </div>
       </section>
 
-      <section className="mx-auto grid max-w-7xl gap-4 px-4 py-10 sm:grid-cols-3 md:px-6">
+      <section className="mx-auto grid max-w-7xl grid-cols-2 gap-3 px-4 py-8 md:px-6 lg:grid-cols-4">
         {features.map(({ icon: Icon, title, text }) => (
-          <div key={title} className="flex items-start gap-3 rounded-xl border bg-card p-4">
-            <Icon className="mt-0.5 size-5 shrink-0 text-primary" aria-hidden="true" />
+          <div key={title} className="flex flex-col items-start gap-2 rounded-xl border bg-card p-3 sm:flex-row">
+            <Icon className="mt-0.5 size-4 shrink-0 text-primary" aria-hidden="true" />
             <div>
-              <p className="font-medium">{title}</p>
-              <p className="text-sm text-muted-foreground">{text}</p>
+              <p className="text-sm font-medium">{title}</p>
+              <p className="text-xs leading-relaxed text-muted-foreground">{text}</p>
             </div>
           </div>
         ))}

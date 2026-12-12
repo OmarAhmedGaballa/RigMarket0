@@ -14,8 +14,8 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
     'Content-Security-Policy': "default-src 'none'; sandbox",
   }
 
-  if (image.kind === 'id') {
-    // Seller ID photos are private: only admins (and the person who uploaded it) may view them.
+  if (image.kind !== 'listing') {
+    // Seller ID photos and payment screenshots are private: only admins (and the person who uploaded it) may view them.
     const session = await auth.api.getSession({ headers: request.headers })
     const viewer = session?.user as { id: string; role?: string } | undefined
     if (!viewer || (viewer.role !== 'admin' && viewer.id !== image.userId)) {

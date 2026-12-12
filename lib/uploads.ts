@@ -23,11 +23,11 @@ export function hasFile(value: FormDataEntryValue | null): value is File {
 
 /**
  * Validates (size + real file signature, not the client-supplied type) and stores an uploaded image.
- * kind 'listing' is public; kind 'id' is only ever served to admins and the owner.
+ * kind 'listing' is public; kinds 'id' and 'proof' are only ever served to admins and the owner.
  */
 export async function saveImage(
   file: File,
-  opts: { userId: string; kind: 'listing' | 'id' },
+  opts: { userId: string; kind: 'listing' | 'id' | 'proof' },
 ): Promise<{ ok: true; id: string } | { ok: false; error: UploadError }> {
   if (file.size > MAX_UPLOAD_BYTES) return { ok: false, error: 'photoSize' }
   const buf = Buffer.from(await file.arrayBuffer())

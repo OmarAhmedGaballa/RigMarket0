@@ -1,5 +1,18 @@
 # What changed
 
+## Notifications (run `pnpm db:migrate` first)
+- Bell in the header + /notifications page. Admin > Notifications sends to everyone or to chosen accounts.
+- Automatic: rejected screenshot, and a daily reminder for unpaid non-cash-on-delivery orders that need the buyer to act (created when the buyer visits the site).
+
+## Payment review (run `pnpm db:migrate` again first)
+- Admin can reject a transfer screenshot with a reason; the buyer uploads a new one from the order page.
+- Admin > Orders warns about wallet orders unconfirmed for more than 24 hours (nothing is cancelled automatically).
+- Images in `public/images` are now `.webp` (much smaller). To replace one, use the same `.webp` name.
+
+## Screenshot payments + email support (run `pnpm db:migrate` BEFORE starting this version)
+- Vodafone Cash / InstaPay checkout asks for a transfer screenshot instead of a reference number. Visible only to the buyer and admins.
+- Email support added next to WhatsApp; two small floating buttons; centred footer links; fourth home-page card.
+
 ## Newest update  (run `pnpm db:migrate` first, then set the new variables in `.env.example`)
 
 1. **Sellers can edit quantity / mark Sold out** (My ads > each ad). Quantity 0 = Sold out; set a number again to put it back.

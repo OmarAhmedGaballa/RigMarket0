@@ -1,14 +1,15 @@
 'use server'
 
-import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { and, asc, eq, inArray, ne, sql } from 'drizzle-orm'
 import { revalidatePath } from 'next/cache'
 import { redirect } from 'next/navigation'
 import { db } from '@/lib/db'
-import { listings, orderItems, orders, paymentMethods, ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/schema'
+import { listings, notifications, orderItems, orders, paymentMethods, ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/schema'
 import { getCurrentUser } from '@/lib/session'
 import { MAX_CART_LINES, MAX_QTY_PER_LINE } from '@/lib/config'
 import { getI18n } from '@/lib/i18n/server'
 import { normalizePhone, text } from '@/lib/validation'
+import { deleteImage, hasFile, saveImage } from '@/lib/uploads'
 import type { FormState } from './listings'
 
 export type CartSnapshot = {
@@ -74,7 +75,7 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
   const address = text(formData, 'address', 300)
   const notes = text(formData, 'notes', 500)
   const paymentCode = text(formData, 'paymentMethod', 40)
-  const reference = text(formData, 'paymentReference', 80)
+  const proof = formData.get('paymentProof')
 
   if (fullName.length < 2) return { error: t('err.name') }
   if (!phone) return { error: t('err.phone') }
@@ -86,7 +87,15 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
     .from(paymentMethods)
     .where(and(eq(paymentMethods.code, paymentCode), eq(paymentMethods.enabled, true)))
   if (!method) return { error: t('err.payment') }
-  if (method.requiresReference && reference.length < 3) return { error: t('err.reference') }
+
+  // "requiresReference" methods (Vodafone Cash, InstaPay...) need a screenshot of the transfer.
+  let proofId: string | null = null
+  if (method.requiresReference) {
+    if (!hasFile(proof)) return { error: t('err.reference') }
+    const saved = await saveImage(proof, { userId: user.id, kind: 'proof' })
+    if (!saved.ok) return { error: t(`err.${saved.error}`) }
+    proofId = saved.id
+  }
 
   let orderId: number
   try {
@@ -99,12 +108,11 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
         .where(inArray(listings.id, ids))
         .orderBy(asc(listings.id))
         .for('update')
-      const byId = new Map(rows.map((r) => [Number(r.id), r]))
+      const byId = new Map(rows.map((r) => [r.id, r]))
 
       let total = 0
-      
       for (const line of lines) {
-        const row = byId.get(Number(line.id))
+        const row = byId.get(line.id)
         if (!row || row.status !== 'approved') {
           throw new OrderError(t('err.cartUnavailable', { title: row?.title ?? `#${line.id}` }))
         }
@@ -131,7 +139,7 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
           notes: notes || null,
           paymentMethodCode: method.code,
           paymentMethodName: method.nameEn,
-          paymentReference: method.requiresReference ? reference : null,
+          paymentProofImageId: proofId,
           total,
         })
         .returning({ id: orders.id })
@@ -161,6 +169,7 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
       return order.id
     })
   } catch (err) {
+    await deleteImage(proofId) // no order was created, so don't keep the screenshot
     if (err instanceof OrderError) return { error: err.message }
     console.error('placeOrder failed', err)
     return { error: t('err.generic') }
@@ -223,9 +232,75 @@ export async function adminUpdateOrder(_prev: FormState, formData: FormData): Pr
     await cancelAndRestock(id)
     await db.update(orders).set({ paymentStatus, updatedAt: new Date() }).where(eq(orders.id, id))
   } else {
-    await db.update(orders).set({ status, paymentStatus, updatedAt: new Date() }).where(eq(orders.id, id))
+    await db
+      .update(orders)
+      .set({ status, paymentStatus, ...(paymentStatus === 'paid' ? { paymentRejectReason: null } : {}), updatedAt: new Date() })
+      .where(eq(orders.id, id))
   }
 
   revalidatePath('/', 'layout')
   return { success: t('ao.saved') }
+}
+
+/** Admin rejects a transfer screenshot; the buyer can then upload another one. */
+export async function rejectPaymentProof(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser()
+  const { t } = await getI18n()
+  if (!user || user.role !== 'admin') return { error: t('err.unauthorized') }
+
+  const id = Number(formData.get('id'))
+  const proofId = text(formData, 'proofId', 40)
+  const reason = text(formData, 'reason', 200)
+  if (!Number.isInteger(id) || !proofId || reason.length < 2) return { error: t('err.invalid') }
+
+  // Matching proofId means we never reject a newer screenshot the admin has not seen.
+  const updated = await db
+    .update(orders)
+    .set({ paymentRejectReason: reason, updatedAt: new Date() })
+    .where(
+      and(eq(orders.id, id), eq(orders.paymentProofImageId, proofId), eq(orders.paymentStatus, 'unpaid'), ne(orders.status, 'cancelled')),
+    )
+    .returning({ id: orders.id, userId: orders.userId })
+  if (updated.length === 0) return { error: t('err.invalid') }
+  await db.insert(notifications).values({ userId: updated[0].userId, kind: 'rejected', orderId: id, body: reason })
+
+  revalidatePath('/', 'layout')
+  return { success: t('ao.rejected') }
+}
+
+/** Buyer replaces a rejected screenshot on their own order. */
+export async function resubmitPaymentProof(_prev: FormState, formData: FormData): Promise<FormState> {
+  const user = await getCurrentUser()
+  const { t } = await getI18n()
+  if (!user) return { error: t('err.signIn') }
+
+  const id = Number(formData.get('id'))
+  const file = formData.get('paymentProof')
+  if (!Number.isInteger(id)) return { error: t('err.invalid') }
+  if (!hasFile(file)) return { error: t('err.reference') }
+
+  const canResend = and(eq(orders.id, id), eq(orders.userId, user.id), eq(orders.paymentStatus, 'unpaid'), ne(orders.status, 'cancelled'))
+  const [before] = await db.select().from(orders).where(canResend)
+  if (!before?.paymentRejectReason) return { error: t('err.invalid') }
+
+  const saved = await saveImage(file, { userId: user.id, kind: 'proof' })
+  if (!saved.ok) return { error: t(`err.${saved.error}`) }
+
+  const oldId = await db.transaction(async (tx) => {
+    const [order] = await tx.select().from(orders).where(canResend).for('update')
+    if (!order?.paymentRejectReason) return null
+    await tx
+      .update(orders)
+      .set({ paymentProofImageId: saved.id, paymentRejectReason: null, updatedAt: new Date() })
+      .where(eq(orders.id, id))
+    return order.paymentProofImageId
+  })
+  if (!oldId) {
+    await deleteImage(saved.id)
+    return { error: t('err.invalid') }
+  }
+  await deleteImage(oldId)
+
+  revalidatePath('/', 'layout')
+  return { success: t('orders.proofSent') }
 }

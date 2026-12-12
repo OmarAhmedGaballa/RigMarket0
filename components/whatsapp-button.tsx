@@ -1,25 +1,30 @@
-import { MessageCircle } from 'lucide-react'
-import { SUPPORT_WHATSAPP_DISPLAY, whatsappLink } from '@/lib/config'
+import { Mail, MessageCircle } from 'lucide-react'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, emailLink, whatsappLink } from '@/lib/config'
 import { getI18n } from '@/lib/i18n/server'
 
-/** Floating customer-service button. WhatsApp only: the number is not for phone calls. */
-export async function WhatsAppButton() {
+const base =
+  'flex size-11 items-center justify-center rounded-full shadow-lg outline-none transition-transform hover:scale-105 focus-visible:ring-3 focus-visible:ring-ring'
+
+/** Floating customer-service buttons: email above WhatsApp. The number is not for phone calls. */
+export async function SupportButtons() {
   const { t } = await getI18n()
+  const emailName = `${t('email.label')}: ${SUPPORT_EMAIL}`
+  const whatsappName = `${t('wa.label')}: ${SUPPORT_WHATSAPP_DISPLAY}`
   return (
-    <a
-      href={whatsappLink(t('wa.greeting'))}
-      target="_blank"
-      rel="noopener noreferrer"
-      aria-label={`${t('wa.label')} — ${t('wa.note')}: ${SUPPORT_WHATSAPP_DISPLAY}`}
-      className="fixed end-4 bottom-4 z-40 flex items-center gap-3 rounded-full bg-[#25D366] p-3.5 text-[#06260f] shadow-lg outline-none transition-transform hover:scale-[1.03] focus-visible:ring-3 focus-visible:ring-ring sm:py-2.5 sm:pe-5 sm:ps-3.5"
-    >
-      <MessageCircle className="size-6 shrink-0" aria-hidden="true" />
-      <span className="hidden flex-col leading-tight sm:flex">
-        <span className="text-sm font-semibold">{t('wa.label')}</span>
-        <span className="text-xs">
-          {t('wa.note')} · <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi>
-        </span>
-      </span>
-    </a>
+    <div className="fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 flex flex-col gap-2.5">
+      <a href={emailLink(t('wa.greeting'))} aria-label={emailName} title={emailName} className={`${base} bg-primary text-primary-foreground`}>
+        <Mail className="size-5" aria-hidden="true" />
+      </a>
+      <a
+        href={whatsappLink(t('wa.greeting'))}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-label={whatsappName}
+        title={whatsappName}
+        className={`${base} bg-[#25D366] text-[#06260f]`}
+      >
+        <MessageCircle className="size-5" aria-hidden="true" />
+      </a>
+    </div>
   )
 }

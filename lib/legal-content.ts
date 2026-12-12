@@ -20,7 +20,7 @@ const en: Record<LegalPageKey, LegalDoc> = {
         list: [
           'Sign-in details: your name, your email address and, if you sign in with Google or Facebook and allow it, your profile picture.',
           'Seller details: a mobile number and an ID photo, only if you want to post ads. These are private and are seen by our admins only, never by buyers.',
-          'Order details: the name, phone number, city and address you type at checkout, and the payment method you choose.',
+          'Order details: the name, phone number, city and address you type at checkout, and the payment method you choose. For wallet or bank transfers, also the screenshot of the transfer, seen only by you and our admins.',
           'Ads you post: title, description, photos, price and quantity.',
           'Basic technical data: cookies that keep you signed in and remember your language and theme.',
         ],
@@ -85,7 +85,7 @@ const en: Record<LegalPageKey, LegalDoc> = {
         h: 'Buying',
         p: [
           'Orders are placed with RigMarket through the cart and checkout. Prices, stock and payment methods are shown on the site and may change. An order is confirmed only after we accept it. Please give a correct phone number and address so we can reach you.',
-          'Payment is made with one of the methods shown at checkout. Follow the instructions of the chosen method and enter the correct reference when it is requested.',
+          'Payment is made with one of the methods shown at checkout. Follow the instructions of the chosen method and upload a genuine screenshot of your transfer when it is requested.',
         ],
       },
       {
@@ -207,7 +207,7 @@ const ar: Record<LegalPageKey, LegalDoc> = {
         list: [
           'بيانات تسجيل الدخول: اسمك وبريدك الإلكتروني، وصورة ملفك الشخصي إذا سجّلت الدخول عبر جوجل أو فيسبوك ووافقت على ذلك.',
           'بيانات البائع: رقم موبايل وصورة بطاقة، فقط إذا أردت نشر إعلانات. هذه البيانات خاصة ولا يراها إلا مديرو الموقع، ولا يراها المشترون أبدًا.',
-          'بيانات الطلب: الاسم ورقم الهاتف والمدينة والعنوان التي تكتبها عند إتمام الشراء، وطريقة الدفع التي تختارها.',
+          'بيانات الطلب: الاسم ورقم الهاتف والمدينة والعنوان التي تكتبها عند إتمام الشراء، وطريقة الدفع التي تختارها، وصورة إيصال التحويل عند الدفع بالمحفظة أو التحويل، ولا يراها إلا أنت ومديرو الموقع.',
           'الإعلانات التي تنشرها: العنوان والوصف والصور والسعر والكمية.',
           'بيانات تقنية بسيطة: ملفات تعريف الارتباط (كوكيز) التي تبقيك مسجّل الدخول وتتذكر لغتك والمظهر.',
         ],
@@ -270,7 +270,7 @@ const ar: Record<LegalPageKey, LegalDoc> = {
         h: 'الشراء',
         p: [
           'تُقدَّم الطلبات إلى ريج ماركت عبر السلة وإتمام الشراء. الأسعار والمخزون وطرق الدفع معروضة في الموقع وقد تتغير. لا يُعتبر الطلب مؤكدًا إلا بعد قبولنا له. يرجى إدخال رقم هاتف وعنوان صحيحين لنتمكن من الوصول إليك.',
-          'يتم الدفع بإحدى الطرق المعروضة عند إتمام الشراء، فاتبع تعليمات الطريقة المختارة وأدخل رقم العملية المرجعي عند طلبه.',
+          'يتم الدفع بإحدى الطرق المعروضة عند إتمام الشراء، فاتبع تعليمات الطريقة المختارة وارفع صورة صحيحة لإيصال التحويل عند طلبها.',
         ],
       },
       {

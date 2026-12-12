@@ -3,11 +3,12 @@
 import { Phone } from 'lucide-react'
 import type { Order, OrderItem } from '@/lib/db/schema'
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/schema'
-import { adminUpdateOrder } from '@/app/actions/orders'
+import { adminUpdateOrder, rejectPaymentProof } from '@/app/actions/orders'
 import { useFormAction } from '@/lib/use-form-action'
 import { useI18n } from '@/components/i18n-provider'
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/status-badge'
 import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
 const selectClass =
@@ -16,15 +17,22 @@ const selectClass =
 type Props = {
   order: Order
   items: { item: OrderItem; sellerName: string | null; sellerPhone: string | null }[]
+  /** Wallet order whose payment is still unconfirmed after 24 hours. */
+  stale?: boolean
 }
 
-export function AdminOrderCard({ order, items }: Props) {
+export function AdminOrderCard({ order, items, stale }: Props) {
   const { t, price, date } = useI18n()
   const { state, onSubmit, pending } = useFormAction(adminUpdateOrder)
   const cancelled = order.status === 'cancelled'
+  const reject = useFormAction(rejectPaymentProof)
 
   return (
-    <article className="flex flex-col gap-4 rounded-xl border bg-card p-4">
+    <article
+      id={`order-${order.id}`}
+      className={`flex scroll-mt-24 flex-col gap-4 rounded-xl border bg-card p-4 ${stale ? 'border-warning' : ''}`}
+    >
+      {stale && <p className="text-sm font-medium text-warning">{t('ao.staleBadge')}</p>}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <h2 className="font-medium">{t('orders.number', { id: order.id })}</h2>
@@ -52,6 +60,13 @@ export function AdminOrderCard({ order, items }: Props) {
         <div>
           <p className="text-xs text-muted-foreground">{t('orders.payment')}</p>
           <p className="font-medium">{order.paymentMethodName}</p>
+          {order.paymentProofImageId && (
+            <a href={`/api/images/${order.paymentProofImageId}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block">
+              <span className="mb-1 block text-muted-foreground underline">{t('orders.proof')}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/images/${order.paymentProofImageId}`} alt={t('orders.proof')} className="h-32 w-24 rounded-lg border object-cover" />
+            </a>
+          )}
           {order.paymentReference && (
             <p className="text-muted-foreground">
               {t('orders.reference')}: <bdi dir="ltr" className="font-mono select-all">{order.paymentReference}</bdi>
@@ -64,7 +79,7 @@ export function AdminOrderCard({ order, items }: Props) {
         {items.map(({ item, sellerName, sellerPhone }) => (
           <li key={item.id} className="flex items-center gap-3">
             {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={item.imageUrl || '/images/cat-motherboards.png'} alt="" className="size-12 shrink-0 rounded-lg border object-cover" />
+            <img src={item.imageUrl || '/images/cat-motherboards.webp'} alt="" className="size-12 shrink-0 rounded-lg border object-cover" />
             <div className="min-w-0 flex-1">
               <p className="line-clamp-1 text-sm font-medium">{item.title}</p>
               <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted-foreground">
@@ -82,6 +97,37 @@ export function AdminOrderCard({ order, items }: Props) {
           </li>
         ))}
       </ul>
+
+      {order.paymentProofImageId && order.paymentStatus === 'unpaid' && !cancelled && (
+        <div className="border-t pt-4 text-sm">
+          {order.paymentRejectReason ? (
+            <p className="text-warning">{t('ao.waitingBuyer', { reason: order.paymentRejectReason })}</p>
+          ) : (
+            <form onSubmit={reject.onSubmit} className="flex flex-wrap items-center gap-2">
+              <input type="hidden" name="id" value={order.id} />
+              <input type="hidden" name="proofId" value={order.paymentProofImageId} />
+              <Input
+                name="reason"
+                required
+                minLength={2}
+                maxLength={200}
+                dir="auto"
+                aria-label={t('ao.rejectReason')}
+                placeholder={t('ao.rejectReason')}
+                className="min-w-0 flex-1 sm:max-w-sm"
+              />
+              <Button type="submit" variant="outline" disabled={reject.pending}>
+                {t('ao.reject')}
+              </Button>
+              {reject.state?.error && (
+                <p role="alert" className="w-full text-destructive">
+                  {reject.state.error}
+                </p>
+              )}
+            </form>
+          )}
+        </div>
+      )}
 
       <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3 border-t pt-4">
         <input type="hidden" name="id" value={order.id} />

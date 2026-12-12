@@ -6,9 +6,10 @@ import { requireUser } from '@/lib/session'
 import { getOrderForUser } from '@/lib/queries'
 import { formatDate, formatPrice } from '@/lib/i18n'
 import { getI18n } from '@/lib/i18n/server'
-import { SUPPORT_WHATSAPP_DISPLAY, whatsappLink } from '@/lib/config'
+import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, emailLink, whatsappLink } from '@/lib/config'
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/status-badge'
 import { ClearCartOnMount } from '@/components/clear-cart'
+import { ProofResubmitForm } from '@/components/proof-resubmit-form'
 import { CancelOrderButton } from '@/components/cancel-order-button'
 import { buttonVariants } from '@/components/ui/button'
 
@@ -52,6 +53,10 @@ export default async function OrderPage({
       </div>
       <p className="mt-1 text-sm text-muted-foreground">{formatDate(order.createdAt, locale)}</p>
 
+      {order.paymentRejectReason && order.userId === user.id && order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && (
+        <ProofResubmitForm orderId={order.id} reason={order.paymentRejectReason} />
+      )}
+
       <section className="mt-6 rounded-xl border bg-card p-5" aria-labelledby="items-heading">
         <h2 id="items-heading" className="font-medium">
           {t('orders.items')}
@@ -60,7 +65,7 @@ export default async function OrderPage({
           {order.items.map((i) => (
             <li key={i.id} className="flex items-center gap-3">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={i.imageUrl || '/images/cat-motherboards.png'} alt="" className="size-14 shrink-0 rounded-lg border object-cover" />
+              <img src={i.imageUrl || '/images/cat-motherboards.webp'} alt="" className="size-14 shrink-0 rounded-lg border object-cover" />
               <div className="min-w-0 flex-1">
                 <p className="line-clamp-2 text-sm font-medium">{i.title}</p>
                 <p className="text-xs text-muted-foreground">{t('orders.qty', { n: i.quantity })}</p>
@@ -89,6 +94,13 @@ export default async function OrderPage({
         <section className="rounded-xl border bg-card p-5 text-sm">
           <h2 className="font-medium">{t('orders.payment')}</h2>
           <p className="mt-2">{order.paymentMethodName}</p>
+          {order.paymentProofImageId && (
+            <a href={`/api/images/${order.paymentProofImageId}`} target="_blank" rel="noopener noreferrer" className="mt-2 inline-block">
+              <span className="mb-1 block text-muted-foreground underline">{t('orders.proof')}</span>
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img src={`/api/images/${order.paymentProofImageId}`} alt={t('orders.proof')} className="h-32 w-24 rounded-lg border object-cover" />
+            </a>
+          )}
           {order.paymentReference && (
             <p className="text-muted-foreground">
               {t('orders.reference')}: <bdi dir="ltr">{order.paymentReference}</bdi>
@@ -110,7 +122,10 @@ export default async function OrderPage({
         </a>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        {t('orders.help')} {t('wa.note')} · <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi>
+        {t('orders.help')} {t('wa.note')}: <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi> ·{' '}
+        <a href={emailLink(`${t('wa.greeting')} #${order.id}`)} className="underline">
+          <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
+        </a>
       </p>
     </div>
   )

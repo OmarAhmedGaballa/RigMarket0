@@ -6,6 +6,7 @@ import { buttonVariants } from '@/components/ui/button'
 import { SignOutButton } from '@/components/sign-out-button'
 import { ThemeToggle } from '@/components/theme-toggle'
 import { LocaleSwitch } from '@/components/locale-switch'
+import { NotificationBell } from '@/components/notification-bell'
 import { CartLink } from '@/components/cart-link'
 import { MobileMenu } from '@/components/mobile-menu'
 import { cn } from '@/lib/utils'
@@ -60,6 +61,7 @@ export async function SiteHeader() {
               </Link>
             </>
           )}
+          {user && <NotificationBell />}
           <CartLink />
           <LocaleSwitch />
           <ThemeToggle />

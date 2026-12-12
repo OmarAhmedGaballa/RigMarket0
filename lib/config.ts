@@ -10,6 +10,11 @@ export function whatsappLink(text?: string) {
   return text ? `${base}?text=${encodeURIComponent(text)}` : base
 }
 
+export function emailLink(subject?: string) {
+  const base = `mailto:${SUPPORT_EMAIL}`
+  return subject ? `${base}?subject=${encodeURIComponent(subject)}` : base
+}
+
 /** All prices are stored as whole numbers in this currency. */
 export const CURRENCY = 'EGP'
 
