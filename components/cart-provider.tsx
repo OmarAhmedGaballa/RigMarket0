@@ -94,19 +94,19 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
     [commit],
   )
 
-  const setQty = useCallback(
-    (id: number, qty: number) => {
+  const sync = useCallback<CartValue['sync']>(
+    (fresh) => {
+      const byId = new Map(fresh.map((f) => [f.id, f]))
       commit(
-        linesRef.current.map((l) =>
-          l.id === id ? { ...l, qty: Math.max(1, Math.min(qty, Math.max(1, l.stock))) } : l,
-        ),
+        linesRef.current.map((l) => {
+          const f = byId.get(l.id)
+          if (!f) return l
+          return { ...l, ...f, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
+        }),
       )
     },
     [commit],
   )
-
-  const remove = useCallback((id: number) => commit(linesRef.current.filter((l) => l.id !== id)), [commit])
-  const clear = useCallback(() => commit([]), [commit])
 
   const sync = useCallback<CartValue['sync']>(
     (fresh) => {
