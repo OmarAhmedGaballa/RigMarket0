@@ -1,6 +1,7 @@
 'use client'
 
 import Link from 'next/link'
+import { useEffect, useState } from 'react'
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { useCart } from '@/components/cart-provider'
 import { useCartSync } from '@/components/use-cart-sync'
@@ -10,7 +11,11 @@ import type { MessageKey } from '@/lib/i18n/dictionaries'
 
 export function CartView() {
   const { lines, hydrated, total, count, setQty, remove, clear } = useCart()
-  const { checking, failed } = useCartSync()
+  const { checking, failed, debug } = useCartSync()
+  const [showDebug, setShowDebug] = useState(false)
+  useEffect(() => {
+    setShowDebug(new URLSearchParams(window.location.search).get('debug') === '1')
+  }, [])
   const { t, price } = useI18n()
 
   if (!hydrated) return <div className="mt-8 h-40 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
@@ -124,6 +129,11 @@ export function CartView() {
           </button>
         </div>
       </aside>
+      {showDebug && (
+        <pre dir="ltr" className="col-span-full overflow-x-auto rounded-lg border bg-muted p-3 text-xs">
+          {JSON.stringify({ lines, check: debug, failed }, null, 2)}
+        </pre>
+      )}
     </div>
   )
 }
