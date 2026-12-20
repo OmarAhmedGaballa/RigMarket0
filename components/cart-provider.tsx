@@ -50,7 +50,9 @@ function getStores(): Storage[] {
 }
 
 function write(lines: CartLine[]) {
-  const json = JSON.stringify(lines)
+  // `off` is only the result of the latest store check. It is never saved: a saved "missing"
+  // would keep showing even after the ad is live again, or when the next check cannot run.
+  const json = JSON.stringify(lines.map(({ off: _off, ...rest }) => rest))
   for (const store of getStores()) {
     try {
       store.setItem(STORAGE_KEY, json)
@@ -79,6 +81,8 @@ function read(): CartLine[] {
         (l): l is CartLine =>
           l && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && typeof l.title === 'string',
       )
+      // Carts saved by older versions may still hold a stale "unavailable" flag: drop it, the next check decides.
+      .map(({ off: _off, ...rest }) => rest as CartLine)
       .slice(0, 30)
   } catch {
     return []
@@ -181,8 +185,9 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           const f = byId.get(l.id)
           // The store did not return it (sold out, taken down...): keep it in the cart marked as
           // unavailable so the customer sees it and can remove it. Never delete items silently.
-          if (!f) return { ...l, stock: 0, off: 'missing' }
-          if ('blank' in f) return { ...l, stock: 0, off: f.off }
+          // The last known stock is kept so that the line comes back to normal as soon as the ad is live again.
+          if (!f) return { ...l, off: 'missing' }
+          if ('blank' in f) return { ...l, off: f.off }
           const { off, ...data } = f
           return { ...l, ...data, off, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
         }),
