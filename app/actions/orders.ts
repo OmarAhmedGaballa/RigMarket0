@@ -25,7 +25,7 @@ export type CartSnapshot = {
 
 /** Current price and stock for cart lines. The cart in the browser is never trusted for prices. */
 export async function refreshCart(ids: number[]): Promise<CartSnapshot[]> {
-  const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, MAX_CART_LINES)
+  const clean = [...new Set(ids.map(Number).filter((n) => Number.isInteger(n) && n > 0))].slice(0, MAX_CART_LINES)
   if (clean.length === 0) return []
   const [viewer, rows] = await Promise.all([
     getCurrentUser(),
@@ -43,7 +43,8 @@ export async function refreshCart(ids: number[]): Promise<CartSnapshot[]> {
       .from(listings)
       .where(inArray(listings.id, clean)),
   ])
-  const byId = new Map(rows.map((r) => [r.id, r]))
+  // Ids are compared as numbers: some databases hand back bigint ids as text ("12").
+  const byId = new Map(rows.map((r) => [Number(r.id), r]))
   return clean.map((id): CartSnapshot => {
     const r = byId.get(id)
     const blank = { title: '', price: 0, stock: 0, imageUrl: null, category: '' }
@@ -51,7 +52,7 @@ export async function refreshCart(ids: number[]): Promise<CartSnapshot[]> {
     if (!r) return { id, ...blank, off: 'missing' }
     if (r.status !== 'approved') return { id, ...blank, off: r.status }
     const { status: _s, userId, ...data } = r
-    return { ...data, ...(viewer && userId === viewer.id ? { off: 'own' } : {}) }
+    return { ...data, id, ...(viewer && userId === viewer.id ? { off: 'own' } : {}) }
   })
 }
 
@@ -125,7 +126,7 @@ export async function placeOrder(_prev: FormState, formData: FormData): Promise<
         .where(inArray(listings.id, ids))
         .orderBy(asc(listings.id))
         .for('update')
-      const byId = new Map(rows.map((r) => [r.id, r]))
+      const byId = new Map(rows.map((r) => [Number(r.id), r]))
 
       let total = 0
       for (const line of lines) {

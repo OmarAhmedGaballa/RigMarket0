@@ -1,7 +1,6 @@
 'use client'
 
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react'
 import { useCart } from '@/components/cart-provider'
 import { useCartSync } from '@/components/use-cart-sync'
@@ -11,24 +10,10 @@ import type { MessageKey } from '@/lib/i18n/dictionaries'
 
 export function CartView() {
   const { lines, hydrated, total, count, setQty, remove, clear } = useCart()
-  const { checking, failed, debug } = useCartSync()
-  const [stored, setStored] = useState<string>('')
-  useEffect(() => {
-    let ls: string | null = null
-    let ss: string | null = null
-    try { ls = window.localStorage.getItem('rigmarket-cart-v1') } catch (e) { ls = 'ERROR ' + String(e) }
-    try { ss = window.sessionStorage.getItem('rigmarket-cart-v1') } catch (e) { ss = 'ERROR ' + String(e) }
-    setStored(JSON.stringify({ origin: window.location.origin, localStorage: ls, sessionStorage: ss }))
-  }, [hydrated, lines])
+  const { checking, failed } = useCartSync()
   const { t, price } = useI18n()
 
   if (!hydrated) return <div className="mt-8 h-40 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
-
-  const debugBlock = (
-    <pre dir="ltr" className="col-span-full mt-6 overflow-x-auto whitespace-pre-wrap rounded-lg border bg-muted p-3 text-xs">
-      {JSON.stringify({ hydrated, lines, check: debug, failed, stored }, null, 2)}
-    </pre>
-  )
 
   if (lines.length === 0) {
     return (
@@ -39,7 +24,6 @@ export function CartView() {
         <Link href="/listings" className={buttonVariants({ className: 'mt-2' })}>
           {t('cart.continue')}
         </Link>
-        {debugBlock}
       </div>
     )
   }
@@ -140,7 +124,6 @@ export function CartView() {
           </button>
         </div>
       </aside>
-      {debugBlock}
     </div>
   )
 }

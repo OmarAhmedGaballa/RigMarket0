@@ -77,6 +77,8 @@ function read(): CartLine[] {
     const data: unknown = JSON.parse(raw)
     if (!Array.isArray(data)) return []
     return data
+      // Ids saved as text ("12") by an older build are turned back into numbers.
+      .map((l) => (l && typeof l === 'object' ? { ...l, id: Number((l as { id: unknown }).id) } : l))
       .filter(
         (l): l is CartLine =>
           l && Number.isInteger(l.id) && Number.isInteger(l.qty) && l.qty > 0 && typeof l.title === 'string',
@@ -133,7 +135,8 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [commit, ensureLoaded])
 
   const add = useCallback<CartValue['add']>(
-    (item, qty = 1) => {
+    (raw, qty = 1) => {
+      const item = { ...raw, id: Number(raw.id) }
       if (item.stock <= 0) return 'soldout'
       ensureLoaded()
       const prev = linesRef.current

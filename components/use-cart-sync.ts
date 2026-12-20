@@ -10,8 +10,6 @@ export function useCartSync() {
   const { lines, hydrated, sync } = useCart()
   const [checking, setChecking] = useState(false)
   const [failed, setFailed] = useState(false)
-  // Raw answer of the store check. Only shown on /cart?debug=1.
-  const [debug, setDebug] = useState<unknown>(null)
 
   useEffect(() => {
     if (!hydrated) return
@@ -22,7 +20,6 @@ export function useCartSync() {
     refreshCart(ids)
       .then((fresh) => {
         if (cancelled) return
-        setDebug({ asked: ids, answer: fresh })
         if (!Array.isArray(fresh)) return setFailed(true)
         setFailed(false)
         sync(
@@ -34,11 +31,8 @@ export function useCartSync() {
           ids,
         )
       })
-      .catch((err) => {
-        if (!cancelled) {
-          setFailed(true)
-          setDebug({ asked: ids, error: String(err) })
-        }
+      .catch(() => {
+        if (!cancelled) setFailed(true)
       })
       .finally(() => {
         if (!cancelled) setChecking(false)
@@ -50,5 +44,5 @@ export function useCartSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated])
 
-  return { checking, failed, debug }
+  return { checking, failed }
 }
