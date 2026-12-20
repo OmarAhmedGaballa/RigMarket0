@@ -1,5 +1,5 @@
 import { Mail } from 'lucide-react'
-import { SUPPORT_EMAIL } from '@/lib/config'
+import { SUPPORT_EMAIL, emailLink } from '@/lib/config'
 import { getLegalDoc, type LegalPageKey } from '@/lib/legal-content'
 import { getI18n } from '@/lib/i18n/server'
 
@@ -18,7 +18,7 @@ export async function LegalPage({ page }: { page: LegalPageKey }) {
         <Mail className="size-5 text-primary" aria-hidden="true" />
         <div className="min-w-0">
           <p className="text-xs text-muted-foreground">{t('legal.contact')}</p>
-          <a href={`mailto:${SUPPORT_EMAIL}`} dir="ltr" className="font-mono font-medium text-primary hover:underline">
+          <a href={emailLink()} target="_blank" rel="noopener noreferrer" dir="ltr" className="font-mono font-medium text-primary hover:underline">
             {SUPPORT_EMAIL}
           </a>
         </div>

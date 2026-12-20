@@ -53,9 +53,18 @@ The first account that signs up is still the admin.
 - **Admin controls**: edit every field of any ad, replace/remove photo, set status/stock, approve, decline with price suggestion, take down, delete.
 - **Light / dark switch** in the header (follows the device by default).
 - **Arabic + English** with full RTL. Language switch in the header; remembered in a cookie.
-- **Customer service**: floating WhatsApp button + footer, number 01005784374, labelled WhatsApp-only. Change it in `lib/config.ts`.
+- **Customer service**: floating WhatsApp button + footer, number 01288800855, labelled WhatsApp-only. Change it in `lib/config.ts`.
 
 ## Notes
 - Currency is set to EGP in `lib/config.ts` (`CURRENCY`). Existing ad prices keep their numbers.
 - User-written text (ad titles/descriptions) is not machine-translated.
 - Not tested in a running browser: build with `pnpm build` and click through once.
+
+## Update: security, speed, SEO, filters, tracking
+- **Rate limiting** (`lib/auth.ts`): sign-in max 8 tries / 5 min, sign-up 5 / hour, password reset 5 / hour, everything else 60 / min per visitor. Counters are stored in the new `rateLimit` table, so **run `pnpm db:migrate` before deploying**.
+- **Speed**: image optimisation turned on (AVIF/WebP, 30-day cache), hero image sized properly, async image decoding, two new database indexes on listings.
+- **SEO**: `/sitemap.xml` (home, categories, every approved ad), `/robots.txt` (admin, cart, checkout, etc. hidden), per-ad title/description/social preview/canonical link, Product structured data (price, stock, condition) for Google, category-specific titles. Search/filter result pages are marked noindex. **Set `NEXT_PUBLIC_SITE_URL`** (e.g. `https://yourdomain.com`) in the hosting environment.
+- **Filters** on `/listings`: min/max price, condition, sort (newest / price low-high / high-low). They work together with category and search.
+- **Order tracking**: progress bar (placed, confirmed, shipped, delivered) on the order page; the buyer gets a notification every time the admin changes the status.
+- **Admin WhatsApp**: on each order card, a button opens a chat with the buyer (and an icon for each seller) with a message that already contains the order number. Numbers like 01xxxxxxxxx are converted to +20 automatically.
+- Customer service number is now 01288800855; the email buttons open Gmail compose (a plain `mailto:` did nothing on computers without a mail app).

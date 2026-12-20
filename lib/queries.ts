@@ -1,6 +1,6 @@
 import 'server-only'
 import { alias } from 'drizzle-orm/pg-core'
-import { and, asc, desc, eq, ilike, inArray, ne, or, sql, getTableColumns } from 'drizzle-orm'
+import { and, asc, desc, eq, gte, ilike, inArray, lte, ne, or, sql, getTableColumns } from 'drizzle-orm'
 import { db } from '@/lib/db'
 import { images, listings, orderItems, orders, paymentMethods, user } from '@/lib/db/schema'
 
@@ -9,9 +9,24 @@ import { images, listings, orderItems, orders, paymentMethods, user } from '@/li
 const { contactPhone: _hidden, sellerPrice: _hiddenSellerPrice, originalSellerPrice: _hiddenOriginalSeller, ...publicColumns } =
   getTableColumns(listings)
 
-export async function getApprovedListings(opts: { category?: string; q?: string; limit?: number } = {}) {
+export type ListingSort = 'newest' | 'price-asc' | 'price-desc'
+
+export async function getApprovedListings(
+  opts: {
+    category?: string
+    q?: string
+    limit?: number
+    minPrice?: number
+    maxPrice?: number
+    condition?: string
+    sort?: ListingSort
+  } = {},
+) {
   const filters = [eq(listings.status, 'approved')]
   if (opts.category) filters.push(eq(listings.category, opts.category))
+  if (opts.condition) filters.push(eq(listings.condition, opts.condition))
+  if (opts.minPrice !== undefined) filters.push(gte(listings.price, opts.minPrice))
+  if (opts.maxPrice !== undefined) filters.push(lte(listings.price, opts.maxPrice))
   if (opts.q) {
     const pattern = `%${opts.q.replace(/[%_\\]/g, '\\$&')}%`
     filters.push(or(ilike(listings.title, pattern), ilike(listings.brand, pattern))!)
@@ -20,8 +35,24 @@ export async function getApprovedListings(opts: { category?: string; q?: string;
     .select(publicColumns)
     .from(listings)
     .where(and(...filters))
-    .orderBy(desc(listings.reviewedAt))
+    .orderBy(
+      ...(opts.sort === 'price-asc'
+        ? [asc(listings.price), desc(listings.reviewedAt)]
+        : opts.sort === 'price-desc'
+          ? [desc(listings.price), desc(listings.reviewedAt)]
+          : [desc(listings.reviewedAt)]),
+    )
     .limit(opts.limit ?? 60)
+}
+
+/** Lightweight list for sitemap.xml. */
+export async function getSitemapListings() {
+  return db
+    .select({ id: listings.id, updatedAt: listings.updatedAt })
+    .from(listings)
+    .where(eq(listings.status, 'approved'))
+    .orderBy(desc(listings.updatedAt))
+    .limit(5000)
 }
 
 export async function getApprovedCountsByCategory() {

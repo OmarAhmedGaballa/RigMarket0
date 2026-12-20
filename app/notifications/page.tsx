@@ -3,6 +3,7 @@ import { requireUser } from '@/lib/session'
 import { ensurePaymentReminders, listNotifications } from '@/lib/notifications'
 import { formatDate } from '@/lib/i18n'
 import { getI18n } from '@/lib/i18n/server'
+import type { MessageKey } from '@/lib/i18n/dictionaries'
 import { MarkRead } from '@/components/mark-read'
 
 export default async function NotificationsPage() {
@@ -22,7 +23,10 @@ export default async function NotificationsPage() {
             <li key={n.id} className={`rounded-xl border p-4 text-sm ${n.readAt ? 'bg-card' : 'border-primary/50 bg-primary/5'}`}>
               {n.kind === 'pay' && <p className="font-medium">{t('nt.pay', { id: n.orderId ?? '' })}</p>}
               {n.kind === 'rejected' && <p className="font-medium">{t('nt.rejected', { id: n.orderId ?? '' })}</p>}
-              {n.body && (
+              {n.kind === 'status' && (
+                <p className="font-medium">{t('nt.status', { id: n.orderId ?? '', status: t(`status.order.${n.body}` as MessageKey) })}</p>
+              )}
+              {n.body && n.kind !== 'status' && (
                 <p className="whitespace-pre-line" dir="auto">
                   {n.body}
                 </p>

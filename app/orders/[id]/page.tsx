@@ -6,9 +6,11 @@ import { requireUser } from '@/lib/session'
 import { getOrderForUser } from '@/lib/queries'
 import { formatDate, formatPrice } from '@/lib/i18n'
 import { getI18n } from '@/lib/i18n/server'
+import type { MessageKey } from '@/lib/i18n/dictionaries'
 import { SUPPORT_EMAIL, SUPPORT_WHATSAPP_DISPLAY, emailLink, whatsappLink } from '@/lib/config'
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/status-badge'
 import { ClearCartOnMount } from '@/components/clear-cart'
+import { OrderTracker, TRACK_STEPS } from '@/components/order-tracker'
 import { ProofResubmitForm } from '@/components/proof-resubmit-form'
 import { CancelOrderButton } from '@/components/cancel-order-button'
 import { buttonVariants } from '@/components/ui/button'
@@ -52,6 +54,13 @@ export default async function OrderPage({
         <PaymentStatusBadge status={order.paymentStatus} />
       </div>
       <p className="mt-1 text-sm text-muted-foreground">{formatDate(order.createdAt, locale)}</p>
+
+      <OrderTracker
+        status={order.status}
+        title={t('track.label')}
+        cancelledText={t('track.cancelled')}
+        labels={TRACK_STEPS.map((s) => t(`status.order.${s}` as MessageKey))}
+      />
 
       {order.paymentRejectReason && order.userId === user.id && order.paymentStatus === 'unpaid' && order.status !== 'cancelled' && (
         <ProofResubmitForm orderId={order.id} reason={order.paymentRejectReason} />
@@ -123,7 +132,7 @@ export default async function OrderPage({
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
         {t('orders.help')} {t('wa.note')}: <bdi dir="ltr">{SUPPORT_WHATSAPP_DISPLAY}</bdi> ·{' '}
-        <a href={emailLink(`${t('wa.greeting')} #${order.id}`)} className="underline">
+        <a href={emailLink(`${t('wa.greeting')} #${order.id}`)} target="_blank" rel="noopener noreferrer" className="underline">
           <bdi dir="ltr">{SUPPORT_EMAIL}</bdi>
         </a>
       </p>

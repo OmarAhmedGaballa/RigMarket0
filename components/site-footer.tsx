@@ -39,7 +39,7 @@ export async function SiteFooter() {
               <MessageCircle aria-hidden="true" />
               {t('footer.support.cta')}
             </a>
-            <a href={emailLink(t('wa.greeting'))} className={buttonVariants({ variant: 'outline' })}>
+            <a href={emailLink(t('wa.greeting'))} target="_blank" rel="noopener noreferrer" className={buttonVariants({ variant: 'outline' })}>
               <Mail aria-hidden="true" />
               {t('footer.support.emailCta')}
             </a>
@@ -52,7 +52,7 @@ export async function SiteFooter() {
             <Link href="/privacy" className="hover:text-foreground">{t('legal.privacy')}</Link>
             <Link href="/terms" className="hover:text-foreground">{t('legal.terms')}</Link>
             <Link href="/data-deletion" className="hover:text-foreground">{t('legal.dataDeletion')}</Link>
-            <a href={emailLink()} dir="ltr" className="hover:text-foreground">{SUPPORT_EMAIL}</a>
+            <a href={emailLink()} target="_blank" rel="noopener noreferrer" dir="ltr" className="hover:text-foreground">{SUPPORT_EMAIL}</a>
           </nav>
           <p>© {new Date().getFullYear()} RigMarket</p>
         </div>

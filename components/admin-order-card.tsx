@@ -1,13 +1,14 @@
 'use client'
 
-import { Phone } from 'lucide-react'
+import { MessageCircle, Phone } from 'lucide-react'
 import type { Order, OrderItem } from '@/lib/db/schema'
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/schema'
 import { adminUpdateOrder, rejectPaymentProof } from '@/app/actions/orders'
 import { useFormAction } from '@/lib/use-form-action'
+import { whatsappTo } from '@/lib/config'
 import { useI18n } from '@/components/i18n-provider'
 import { OrderStatusBadge, PaymentStatusBadge } from '@/components/status-badge'
-import { Button } from '@/components/ui/button'
+import { Button, buttonVariants } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 
@@ -52,6 +53,15 @@ export function AdminOrderCard({ order, items, stale }: Props) {
           <bdi dir="ltr" className="font-mono text-xs select-all">
             {order.phone}
           </bdi>
+          <a
+            href={whatsappTo(order.phone, t('ao.wa.msgBuyer', { name: order.fullName, id: order.id }))}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({ variant: 'outline', size: 'sm', className: 'mt-2 gap-1.5 text-[#128C7E]' })}
+          >
+            <MessageCircle aria-hidden="true" />
+            {t('ao.wa.buyer')}
+          </a>
           <p className="mt-1 text-muted-foreground">
             {order.city}, {order.address}
           </p>
@@ -89,6 +99,16 @@ export function AdminOrderCard({ order, items, stale }: Props) {
                   <span className="inline-flex items-center gap-1">
                     <Phone className="size-3" aria-hidden="true" />
                     <bdi dir="ltr" className="font-mono select-all">{sellerPhone}</bdi>
+                    <a
+                      href={whatsappTo(sellerPhone, t('ao.wa.msgSeller', { name: sellerName ?? '', id: order.id, item: item.title }))}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={t('ao.wa.seller')}
+                      title={t('ao.wa.seller')}
+                      className="inline-flex items-center text-[#128C7E] hover:underline"
+                    >
+                      <MessageCircle className="size-3.5" aria-hidden="true" />
+                    </a>
                   </span>
                 )}
               </p>

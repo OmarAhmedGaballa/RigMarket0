@@ -8,6 +8,8 @@ import { categoryName, conditionLabel, getCategory } from '@/lib/categories'
 import { formatPrice } from '@/lib/i18n'
 import { getI18n } from '@/lib/i18n/server'
 import { resolveImage } from '@/lib/listing-image'
+import { siteUrl } from '@/lib/site'
+import { CURRENCY } from '@/lib/config'
 import { ListingImage } from '@/components/listing-image'
 import { StatusBadge } from '@/components/status-badge'
 import { AddToCartButton } from '@/components/add-to-cart-button'
@@ -18,7 +20,24 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   const numericId = Number(id)
   if (!Number.isInteger(numericId)) return {}
   const row = await getListingWithSeller(numericId)
-  return row && row.listing.status === 'approved' ? { title: `${row.listing.title} — RigMarket` } : {}
+  if (!row || row.listing.status !== 'approved') return { robots: { index: false, follow: false } }
+  const l = row.listing
+  const description = l.description.replace(/\s+/g, ' ').trim().slice(0, 160)
+  const image = resolveImage(l)
+  return {
+    title: `${l.title} — RigMarket`,
+    description,
+    alternates: { canonical: `/listings/${l.id}` },
+    openGraph: { type: 'website', title: l.title, description, url: `/listings/${l.id}`, images: [{ url: image }] },
+    twitter: { card: 'summary_large_image', title: l.title, description, images: [image] },
+  }
+}
+
+const SCHEMA_CONDITION: Record<string, string> = {
+  new: 'https://schema.org/NewCondition',
+  'like-new': 'https://schema.org/UsedCondition',
+  used: 'https://schema.org/UsedCondition',
+  'for-parts': 'https://schema.org/DamagedCondition',
 }
 
 export default async function ListingDetailPage({ params }: { params: Promise<{ id: string }> }) {
@@ -44,8 +63,33 @@ export default async function ListingDetailPage({ params }: { params: Promise<{ 
     image: resolveImage(listing),
   }
 
+  const abs = (u: string) => (u.startsWith('http') ? u : `${siteUrl()}${u}`)
+  const jsonLd = {
+    '@context': 'https://schema.org',
+    '@type': 'Product',
+    name: listing.title,
+    description: listing.description.slice(0, 500),
+    image: abs(resolveImage(listing)),
+    ...(listing.brand ? { brand: { '@type': 'Brand', name: listing.brand } } : {}),
+    itemCondition: SCHEMA_CONDITION[listing.condition] ?? SCHEMA_CONDITION.used,
+    offers: {
+      '@type': 'Offer',
+      url: `${siteUrl()}/listings/${listing.id}`,
+      priceCurrency: CURRENCY,
+      price: listing.price,
+      availability: soldOut ? 'https://schema.org/OutOfStock' : 'https://schema.org/InStock',
+    },
+  }
+
   return (
     <div className="mx-auto max-w-6xl px-4 py-8 md:px-6">
+      {purchasable && (
+        <script
+          type="application/ld+json"
+          // "<" is escaped so the data can never close the script tag.
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, '\\u003c') }}
+        />
+      )}
       <Link
         href={category ? `/listings?category=${category.slug}` : '/listings'}
         className="inline-flex items-center gap-1 text-sm text-muted-foreground hover:text-foreground"

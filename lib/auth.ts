@@ -30,40 +30,11 @@ export const auth = betterAuth({
     ...(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET
       ? {
           facebook: {
-  clientId: process.env.FACEBOOK_APP_ID!,
-  clientSecret: process.env.FACEBOOK_APP_SECRET!,
-  mapProfileToUser: (profile) => {
-    const p = profile as unknown as Record<string, unknown>;
-    const rawId = p?.id ?? p?.sub;
-    const fbId = typeof rawId === "string" || typeof rawId === "number"
-      ? String(rawId)
-      : `${Date.now()}`;
-
-    const rawEmail = typeof p?.email === "string" ? p.email.trim() : "";
-    const email = rawEmail.length > 0 ? rawEmail : `fb_${fbId}@rigmarket.local`;
-
-    const rawName = typeof p?.name === "string" ? p.name.trim() : "";
-    const name = rawName.length > 0 ? rawName : "Facebook User";
-
-    const pictureObj =
-      p?.picture && typeof p.picture === "object"
-        ? (p.picture as { data?: { url?: unknown } })
-        : undefined;
-    const image =
-      typeof p?.picture === "string"
-        ? p.picture
-        : typeof pictureObj?.data?.url === "string"
-          ? pictureObj.data.url
-          : undefined;
-
-    return {
-      email,
-      name,
-      image,
-      emailVerified: true,
-    };
-  },
-},
+            clientId: process.env.FACEBOOK_APP_ID,
+            clientSecret: process.env.FACEBOOK_APP_SECRET,
+            // Facebook already verified the identity, so no email code is needed.
+            mapProfileToUser: () => ({ emailVerified: true }),
+          },
         }
       : {}),
   },
@@ -129,6 +100,20 @@ export const auth = betterAuth({
         ]
       : []),
   ],
+  // Brute-force protection. Counters live in the database (table "rateLimit") so they work on serverless hosting too.
+  // Only active in production (better-auth turns it off in development).
+  rateLimit: {
+    window: 60,
+    max: 60,
+    storage: 'database',
+    customRules: {
+      '/sign-in/email': { window: 300, max: 8 },
+      '/sign-up/email': { window: 3600, max: 5 },
+      '/request-password-reset': { window: 3600, max: 5 },
+      '/forget-password': { window: 3600, max: 5 },
+      '/reset-password': { window: 3600, max: 10 },
+    },
+  },
   session: {
     // "Remember me" keeps you signed in for 30 days; without it the session ends when the browser closes.
     expiresIn: 60 * 60 * 24 * 30,

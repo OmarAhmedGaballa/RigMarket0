@@ -30,6 +30,8 @@ export default async function HomePage() {
           alt=""
           fill
           priority
+          sizes="100vw"
+          quality={70}
           className="object-cover opacity-35 rtl:-scale-x-100 dark:opacity-60"
         />
         <div className="absolute inset-0 bg-gradient-to-r from-background via-background/85 to-background/20 rtl:bg-gradient-to-l" />

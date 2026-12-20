@@ -238,6 +238,11 @@ export async function adminUpdateOrder(_prev: FormState, formData: FormData): Pr
       .where(eq(orders.id, id))
   }
 
+  // Tell the buyer whenever the order status changes (shown in the bell + notifications page).
+  if (existing.status !== status) {
+    await db.insert(notifications).values({ userId: existing.userId, kind: 'status', orderId: id, body: status })
+  }
+
   revalidatePath('/', 'layout')
   return { success: t('ao.saved') }
 }

@@ -12,7 +12,7 @@ export async function SupportButtons() {
   const whatsappName = `${t('wa.label')}: ${SUPPORT_WHATSAPP_DISPLAY}`
   return (
     <div className="fixed end-4 bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] z-40 flex flex-col gap-2.5">
-      <a href={emailLink(t('wa.greeting'))} aria-label={emailName} title={emailName} className={`${base} bg-primary text-primary-foreground`}>
+      <a href={emailLink(t('wa.greeting'))} target="_blank" rel="noopener noreferrer" aria-label={emailName} title={emailName} className={`${base} bg-primary text-primary-foreground`}>
         <Mail className="size-5" aria-hidden="true" />
       </a>
       <a

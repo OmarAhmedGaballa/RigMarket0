@@ -202,3 +202,16 @@ CREATE TABLE IF NOT EXISTS "notifications" (
   "createdAt" timestamp NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS "notifications_user_idx" ON "notifications" ("userId", "createdAt");
+
+-- ===== Update: login / sign-up rate limiting (used by better-auth) =====
+CREATE TABLE IF NOT EXISTS "rateLimit" (
+  "id" text PRIMARY KEY,
+  "key" text NOT NULL,
+  "count" integer NOT NULL,
+  "lastRequest" bigint NOT NULL
+);
+CREATE UNIQUE INDEX IF NOT EXISTS "rateLimit_key_idx" ON "rateLimit" ("key");
+
+-- ===== Update: faster browsing / filtering =====
+CREATE INDEX IF NOT EXISTS "listings_status_reviewed_idx" ON "listings" ("status", "reviewedAt");
+CREATE INDEX IF NOT EXISTS "listings_status_category_idx" ON "listings" ("status", "category");

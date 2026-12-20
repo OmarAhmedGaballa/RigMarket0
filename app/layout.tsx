@@ -12,6 +12,7 @@ import { cookies } from 'next/headers'
 import { AnnouncementBanner, ANNOUNCEMENT_COOKIE } from '@/components/announcement-banner'
 import { getActiveAnnouncement } from '@/lib/announcement'
 import { getI18n } from '@/lib/i18n/server'
+import { siteUrl } from '@/lib/site'
 import './globals.css'
 
 const geistSans = Geist({ subsets: ['latin'], variable: '--font-geist-sans' })
@@ -26,8 +27,17 @@ const plexArabic = IBM_Plex_Sans_Arabic({
 export async function generateMetadata(): Promise<Metadata> {
   const { t } = await getI18n()
   return {
+    metadataBase: new URL(siteUrl()),
     title: t('meta.title'),
     description: t('meta.description'),
+    openGraph: {
+      type: 'website',
+      siteName: 'RigMarket',
+      title: t('meta.title'),
+      description: t('meta.description'),
+      images: [{ url: '/images/hero.webp' }],
+    },
+    twitter: { card: 'summary_large_image', title: t('meta.title'), description: t('meta.description'), images: ['/images/hero.webp'] },
     icons: {
       icon: [
         { url: '/icon-light-32x32.png', media: '(prefers-color-scheme: light)' },
