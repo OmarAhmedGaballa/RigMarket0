@@ -9,9 +9,12 @@ export type CartLine = {
   price: number
   stock: number
   image: string
+  /** Set by the store check when the line cannot be bought (missing / pending / declined / own). */
+  off?: string
 }
 
-export type CartItemInput = Omit<CartLine, 'qty'>
+export type CartItemInput = Omit<CartLine, 'qty' | 'off'>
+export type FreshItem = (CartItemInput & { off?: string }) | { id: number; off: string; blank: true }
 type AddResult = 'added' | 'max' | 'soldout'
 
 type CartValue = {
@@ -24,7 +27,7 @@ type CartValue = {
   remove: (id: number) => void
   clear: () => void
   /** Replace stale price/stock with fresh data; drops items that are no longer for sale. */
-  sync: (fresh: CartItemInput[], requestedIds: number[]) => void
+  sync: (fresh: FreshItem[], requestedIds: number[]) => void
 }
 
 const STORAGE_KEY = 'rigmarket-cart-v1'
@@ -135,7 +138,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       const next = Math.min(wanted, item.stock)
       commit(
         existing
-          ? prev.map((l) => (l.id === item.id ? { ...l, ...item, qty: next } : l))
+          ? prev.map((l) => (l.id === item.id ? { ...l, ...item, off: undefined, qty: next } : l))
           : [...prev, { ...item, qty: next }],
       )
       return next < wanted ? 'max' : 'added'
@@ -169,7 +172,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
 
   const sync = useCallback<CartValue['sync']>(
     (fresh, requestedIds) => {
-      const byId = new Map(fresh.map((f) => [f.id, f]))
+      const byId = new Map<number, FreshItem>(fresh.map((f) => [f.id, f]))
       const asked = new Set(requestedIds)
       commit(
         linesRef.current.map((l) => {
@@ -178,8 +181,10 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
           const f = byId.get(l.id)
           // The store did not return it (sold out, taken down...): keep it in the cart marked as
           // unavailable so the customer sees it and can remove it. Never delete items silently.
-          if (!f) return { ...l, stock: 0 }
-          return { ...l, ...f, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
+          if (!f) return { ...l, stock: 0, off: 'missing' }
+          if ('blank' in f) return { ...l, stock: 0, off: f.off }
+          const { off, ...data } = f
+          return { ...l, ...data, off, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
         }),
       )
     },

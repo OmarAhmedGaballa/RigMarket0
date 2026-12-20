@@ -36,7 +36,7 @@ export function CheckoutForm({ methods, defaultName }: { methods: PaymentMethod[
     )
   }
 
-  const blocked = lines.some((l) => l.stock <= 0)
+  const blocked = lines.some((l) => l.stock <= 0 || !!l.off)
   const cartPayload = JSON.stringify(lines.map((l) => ({ id: l.id, qty: l.qty })))
 
   return (

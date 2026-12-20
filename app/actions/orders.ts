@@ -19,23 +19,40 @@ export type CartSnapshot = {
   stock: number
   imageUrl: string | null
   category: string
+  /** Why this line cannot be bought: 'missing' | 'pending' | 'declined' | 'own'. Absent = fine. */
+  off?: string
 }
 
 /** Current price and stock for cart lines. The cart in the browser is never trusted for prices. */
 export async function refreshCart(ids: number[]): Promise<CartSnapshot[]> {
   const clean = [...new Set(ids.filter((n) => Number.isInteger(n) && n > 0))].slice(0, MAX_CART_LINES)
   if (clean.length === 0) return []
-  return db
-    .select({
-      id: listings.id,
-      title: listings.title,
-      price: listings.price,
-      stock: listings.stock,
-      imageUrl: listings.imageUrl,
-      category: listings.category,
-    })
-    .from(listings)
-    .where(and(inArray(listings.id, clean), eq(listings.status, 'approved')))
+  const [viewer, rows] = await Promise.all([
+    getCurrentUser(),
+    db
+      .select({
+        id: listings.id,
+        title: listings.title,
+        price: listings.price,
+        stock: listings.stock,
+        imageUrl: listings.imageUrl,
+        category: listings.category,
+        status: listings.status,
+        userId: listings.userId,
+      })
+      .from(listings)
+      .where(inArray(listings.id, clean)),
+  ])
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return clean.map((id): CartSnapshot => {
+    const r = byId.get(id)
+    const blank = { title: '', price: 0, stock: 0, imageUrl: null, category: '' }
+    // Details of ads that are not live are never sent to the browser, only the reason.
+    if (!r) return { id, ...blank, off: 'missing' }
+    if (r.status !== 'approved') return { id, ...blank, off: r.status }
+    const { status: _s, userId, ...data } = r
+    return { ...data, ...(viewer && userId === viewer.id ? { off: 'own' } : {}) }
+  })
 }
 
 class OrderError extends Error {}

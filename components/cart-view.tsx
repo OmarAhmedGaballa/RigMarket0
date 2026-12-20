@@ -6,10 +6,11 @@ import { useCart } from '@/components/cart-provider'
 import { useCartSync } from '@/components/use-cart-sync'
 import { useI18n } from '@/components/i18n-provider'
 import { Button, buttonVariants } from '@/components/ui/button'
+import type { MessageKey } from '@/lib/i18n/dictionaries'
 
 export function CartView() {
   const { lines, hydrated, total, count, setQty, remove, clear } = useCart()
-  const { checking } = useCartSync()
+  const { checking, failed } = useCartSync()
   const { t, price } = useI18n()
 
   if (!hydrated) return <div className="mt-8 h-40 animate-pulse rounded-xl bg-muted" aria-hidden="true" />
@@ -27,13 +28,13 @@ export function CartView() {
     )
   }
 
-  const blocked = lines.some((l) => l.stock <= 0)
+  const blocked = lines.some((l) => l.stock <= 0 || !!l.off)
 
   return (
     <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_340px]">
       <ul className="flex flex-col gap-3">
         {lines.map((l) => {
-          const out = l.stock <= 0
+          const out = l.stock <= 0 || !!l.off
           return (
             <li key={l.id} className="flex gap-4 rounded-xl border bg-card p-4">
               {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -45,7 +46,7 @@ export function CartView() {
                 <p className="font-mono text-sm font-semibold text-primary">{price(l.price)}</p>
                 {out ? (
                   <p role="alert" className="text-sm text-destructive">
-                    {t('cart.unavailable')}
+                    {l.off ? t(`cart.off.${l.off}` as MessageKey) : t('cart.unavailable')}
                   </p>
                 ) : (
                   <div className="flex items-center gap-1" role="group" aria-label={t('cart.qty')}>
@@ -104,6 +105,7 @@ export function CartView() {
           </div>
         </dl>
         {checking && <p className="mt-3 text-xs text-muted-foreground">{t('cart.checking')}</p>}
+        {failed && !checking && <p role="alert" className="mt-3 text-xs text-warning">{t('cart.checkFailed')}</p>}
         {blocked ? (
           <Button size="lg" disabled className="mt-4 w-full">
             {t('cart.checkout')}

@@ -72,3 +72,8 @@ The first account that signs up is still the admin.
 ## Fix: cart emptying itself
 - The cart is now saved to the browser immediately when it changes (before: after the next render), with sessionStorage as a backup if localStorage is blocked, and it reloads when the page is restored from back/forward.
 - The price/stock check no longer deletes items silently. An item the store does not return is kept and marked "unavailable" so the customer can see and remove it. Items added while the check runs are never touched.
+
+## Fix: cart "no longer available" message
+- The cart now says WHY an item cannot be bought: ad deleted, back under review, declined, or **your own ad** (the store does not allow buying your own listing, so test purchases need a second account).
+- Details of ads that are not live are never sent to the browser, only the reason.
+- If the price/stock check itself fails, the cart shows a warning instead of silently guessing.

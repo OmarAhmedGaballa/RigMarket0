@@ -3,12 +3,13 @@
 import { useEffect, useState } from 'react'
 import { refreshCart } from '@/app/actions/orders'
 import { resolveImage } from '@/lib/listing-image'
-import { useCart } from '@/components/cart-provider'
+import { useCart, type FreshItem } from '@/components/cart-provider'
 
 /** Once the cart is loaded from the browser, replace stale prices and stock with the server's numbers. */
 export function useCartSync() {
   const { lines, hydrated, sync } = useCart()
   const [checking, setChecking] = useState(false)
+  const [failed, setFailed] = useState(false)
 
   useEffect(() => {
     if (!hydrated) return
@@ -18,19 +19,21 @@ export function useCartSync() {
     setChecking(true)
     refreshCart(ids)
       .then((fresh) => {
-        if (cancelled || !Array.isArray(fresh)) return
+        if (cancelled) return
+        if (!Array.isArray(fresh)) return setFailed(true)
+        setFailed(false)
         sync(
-          fresh.map((f) => ({
-            id: f.id,
-            title: f.title,
-            price: f.price,
-            stock: f.stock,
-            image: resolveImage(f),
-          })),
+          fresh.map((f): FreshItem =>
+            f.off && f.off !== 'own'
+              ? { id: f.id, off: f.off, blank: true }
+              : { id: f.id, title: f.title, price: f.price, stock: f.stock, image: resolveImage(f), off: f.off },
+          ),
           ids,
         )
       })
-      .catch(() => {})
+      .catch(() => {
+        if (!cancelled) setFailed(true)
+      })
       .finally(() => {
         if (!cancelled) setChecking(false)
       })
@@ -41,5 +44,5 @@ export function useCartSync() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hydrated])
 
-  return { checking }
+  return { checking, failed }
 }
