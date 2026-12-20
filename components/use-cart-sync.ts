@@ -18,7 +18,7 @@ export function useCartSync() {
     setChecking(true)
     refreshCart(ids)
       .then((fresh) => {
-        if (cancelled) return
+        if (cancelled || !Array.isArray(fresh)) return
         sync(
           fresh.map((f) => ({
             id: f.id,
@@ -27,6 +27,7 @@ export function useCartSync() {
             stock: f.stock,
             image: resolveImage(f),
           })),
+          ids,
         )
       })
       .catch(() => {})

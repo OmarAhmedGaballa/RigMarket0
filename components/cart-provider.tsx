@@ -24,15 +24,50 @@ type CartValue = {
   remove: (id: number) => void
   clear: () => void
   /** Replace stale price/stock with fresh data; drops items that are no longer for sale. */
-  sync: (fresh: CartItemInput[]) => void
+  sync: (fresh: CartItemInput[], requestedIds: number[]) => void
 }
 
 const STORAGE_KEY = 'rigmarket-cart-v1'
 const CartContext = createContext<CartValue | null>(null)
 
+/** localStorage first; sessionStorage as a fallback for browsers that block it. */
+function getStores(): Storage[] {
+  const stores: Storage[] = []
+  try {
+    stores.push(window.localStorage)
+  } catch {
+    /* blocked */
+  }
+  try {
+    stores.push(window.sessionStorage)
+  } catch {
+    /* blocked */
+  }
+  return stores
+}
+
+function write(lines: CartLine[]) {
+  const json = JSON.stringify(lines)
+  for (const store of getStores()) {
+    try {
+      store.setItem(STORAGE_KEY, json)
+    } catch {
+      /* storage full or blocked: try the next one, the cart still works for this tab */
+    }
+  }
+}
+
 function read(): CartLine[] {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY)
+    let raw: string | null = null
+    for (const store of getStores()) {
+      try {
+        raw = store.getItem(STORAGE_KEY)
+      } catch {
+        raw = null
+      }
+      if (raw) break
+    }
     if (!raw) return []
     const data: unknown = JSON.parse(raw)
     if (!Array.isArray(data)) return []
@@ -52,34 +87,48 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [hydrated, setHydrated] = useState(false)
   // The ref always holds the latest cart so add() can report the result synchronously.
   const linesRef = useRef<CartLine[]>([])
+  const loadedRef = useRef(false)
 
+  // The cart is saved to the browser the moment it changes (not after the next render),
+  // so a page change right after "add to cart" can never lose it.
   const commit = useCallback((next: CartLine[]) => {
     linesRef.current = next
     setLines(next)
+    if (loadedRef.current) write(next)
+  }, [])
+
+  // Make sure the saved cart has been read before any change is applied on top of it.
+  const ensureLoaded = useCallback(() => {
+    if (!loadedRef.current) {
+      linesRef.current = read()
+      loadedRef.current = true
+    }
   }, [])
 
   useEffect(() => {
-    commit(read())
+    ensureLoaded()
+    setLines(linesRef.current)
     setHydrated(true)
+    const reload = () => commit(read())
     const onStorage = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY) commit(read())
+      if (e.key === STORAGE_KEY || e.key === null) reload()
+    }
+    // Back/forward cache restores the page without re-running effects.
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) reload()
     }
     window.addEventListener('storage', onStorage)
-    return () => window.removeEventListener('storage', onStorage)
-  }, [commit])
-
-  useEffect(() => {
-    if (!hydrated) return
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(lines))
-    } catch {
-      /* storage full or blocked: the cart still works for this tab */
+    window.addEventListener('pageshow', onPageShow)
+    return () => {
+      window.removeEventListener('storage', onStorage)
+      window.removeEventListener('pageshow', onPageShow)
     }
-  }, [lines, hydrated])
+  }, [commit, ensureLoaded])
 
   const add = useCallback<CartValue['add']>(
     (item, qty = 1) => {
       if (item.stock <= 0) return 'soldout'
+      ensureLoaded()
       const prev = linesRef.current
       const existing = prev.find((l) => l.id === item.id)
       const wanted = (existing?.qty ?? 0) + qty
@@ -91,33 +140,47 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
       )
       return next < wanted ? 'max' : 'added'
     },
-    [commit],
+    [commit, ensureLoaded],
   )
 
   const setQty = useCallback(
     (id: number, qty: number) => {
+      ensureLoaded()
       commit(
         linesRef.current.map((l) =>
           l.id === id ? { ...l, qty: Math.max(1, Math.min(qty, Math.max(1, l.stock))) } : l,
         ),
       )
     },
-    [commit],
+    [commit, ensureLoaded],
   )
 
-  const remove = useCallback((id: number) => commit(linesRef.current.filter((l) => l.id !== id)), [commit])
-  const clear = useCallback(() => commit([]), [commit])
+  const remove = useCallback(
+    (id: number) => {
+      ensureLoaded()
+      commit(linesRef.current.filter((l) => l.id !== id))
+    },
+    [commit, ensureLoaded],
+  )
+  const clear = useCallback(() => {
+    ensureLoaded()
+    commit([])
+  }, [commit, ensureLoaded])
 
   const sync = useCallback<CartValue['sync']>(
-    (fresh) => {
+    (fresh, requestedIds) => {
       const byId = new Map(fresh.map((f) => [f.id, f]))
+      const asked = new Set(requestedIds)
       commit(
-        linesRef.current
-          .filter((l) => byId.has(l.id))
-          .map((l) => {
-            const f = byId.get(l.id)!
-            return { ...l, ...f, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
-          }),
+        linesRef.current.map((l) => {
+          // Items added while the check was running are left alone.
+          if (!asked.has(l.id)) return l
+          const f = byId.get(l.id)
+          // The store did not return it (sold out, taken down...): keep it in the cart marked as
+          // unavailable so the customer sees it and can remove it. Never delete items silently.
+          if (!f) return { ...l, stock: 0 }
+          return { ...l, ...f, qty: Math.max(1, Math.min(l.qty, Math.max(1, f.stock))) }
+        }),
       )
     },
     [commit],

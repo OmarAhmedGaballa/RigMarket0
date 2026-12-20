@@ -68,3 +68,7 @@ The first account that signs up is still the admin.
 - **Order tracking**: progress bar (placed, confirmed, shipped, delivered) on the order page; the buyer gets a notification every time the admin changes the status.
 - **Admin WhatsApp**: on each order card, a button opens a chat with the buyer (and an icon for each seller) with a message that already contains the order number. Numbers like 01xxxxxxxxx are converted to +20 automatically.
 - Customer service number is now 01288800855; the email buttons open Gmail compose (a plain `mailto:` did nothing on computers without a mail app).
+
+## Fix: cart emptying itself
+- The cart is now saved to the browser immediately when it changes (before: after the next render), with sessionStorage as a backup if localStorage is blocked, and it reloads when the page is restored from back/forward.
+- The price/stock check no longer deletes items silently. An item the store does not return is kept and marked "unavailable" so the customer can see and remove it. Items added while the check runs are never touched.
