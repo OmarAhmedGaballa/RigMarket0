@@ -1,136 +1,53 @@
 import 'server-only'
-import tls from 'node:tls'
-import net from 'node:net'
-
-/**
- * Minimal SMTP sender (no extra dependency). Works with Gmail:
- *   EMAIL_USER = your Gmail address
- *   EMAIL_PASS = a Gmail "App Password" (16 characters, needs 2-Step Verification)
- * Optional: SMTP_HOST (default smtp.gmail.com), SMTP_PORT (default 465, SSL), EMAIL_FROM_NAME.
- */
 
 export class MailError extends Error {}
 
 type Mail = { to: string; subject: string; text: string; html: string }
 
-const b64 = (s: string) => Buffer.from(s, 'utf8').toString('base64')
-const encodeHeader = (s: string) => (/^[\x20-\x7e]*$/.test(s) ? s : `=?UTF-8?B?${b64(s)}?=`)
-
-function buildMessage(from: string, fromName: string, mail: Mail) {
-  const boundary = `b_${Date.now().toString(36)}${Math.random().toString(36).slice(2)}`
-  const wrap = (s: string) => b64(s).replace(/(.{76})/g, '$1\r\n')
-  return [
-    `From: ${encodeHeader(fromName)} <${from}>`,
-    `To: <${mail.to}>`,
-    `Subject: ${encodeHeader(mail.subject)}`,
-    `Date: ${new Date().toUTCString()}`,
-    'MIME-Version: 1.0',
-    `Content-Type: multipart/alternative; boundary="${boundary}"`,
-    '',
-    `--${boundary}`,
-    'Content-Type: text/plain; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap(mail.text),
-    `--${boundary}`,
-    'Content-Type: text/html; charset=utf-8',
-    'Content-Transfer-Encoding: base64',
-    '',
-    wrap(mail.html),
-    `--${boundary}--`,
-    '',
-  ].join('\r\n')
-}
-
-/** Tiny line-based SMTP conversation over a socket. */
-class SmtpConn {
-  private buf = ''
-  private waiters: ((line: string) => void)[] = []
-  private lines: string[] = []
-  private error: Error | null = null
-  constructor(public socket: net.Socket) {
-    this.attach(socket)
-  }
-  private attach(socket: net.Socket) {
-    socket.setEncoding('utf8')
-    socket.on('data', (chunk: string) => {
-      this.buf += chunk
-      let i
-      while ((i = this.buf.indexOf('\r\n')) >= 0) {
-        const line = this.buf.slice(0, i)
-        this.buf = this.buf.slice(i + 2)
-        const w = this.waiters.shift()
-        if (w) w(line)
-        else this.lines.push(line)
-      }
-    })
-    const fail = (e: Error) => {
-      this.error = e
-      this.waiters.splice(0).forEach((w) => w(''))
-    }
-    socket.on('error', fail)
-    socket.on('close', () => fail(new MailError('SMTP connection closed')))
-    socket.setTimeout(20_000, () => socket.destroy(new MailError('SMTP timeout')))
-  }
-  private nextLine(): Promise<string> {
-    if (this.lines.length) return Promise.resolve(this.lines.shift()!)
-    if (this.error) return Promise.reject(this.error)
-    return new Promise((resolve, reject) => {
-      this.waiters.push((l) => (this.error && l === '' ? reject(this.error) : resolve(l)))
-    })
-  }
-  /** Reads a full (possibly multi-line) reply and checks the code. */
-  async reply(expect: number[]): Promise<string> {
-    let last = ''
-    for (;;) {
-      last = await this.nextLine()
-      if (last.length < 4 || last[3] !== '-') break
-    }
-    const code = Number(last.slice(0, 3))
-    if (!expect.includes(code)) throw new MailError(`SMTP error: ${last}`)
-    return last
-  }
-  async cmd(line: string, expect: number[]) {
-    this.socket.write(line + '\r\n')
-    return this.reply(expect)
-  }
-}
+const RESEND_API_URL = 'https://api.resend.com/emails'
 
 export function mailConfigured() {
-  return Boolean(process.env.EMAIL_USER && process.env.EMAIL_PASS)
+  return Boolean(process.env.RESEND_API_KEY)
 }
 
 export async function sendMail(mail: Mail) {
-  const user = process.env.EMAIL_USER
-  const pass = (process.env.EMAIL_PASS ?? '').replace(/\s+/g, '') // App Passwords are often pasted with spaces
-  if (!user || !pass) throw new MailError('EMAIL_USER / EMAIL_PASS are not set')
-  const host = process.env.SMTP_HOST || 'smtp.gmail.com'
-  const port = Number(process.env.SMTP_PORT || 465)
-  const fromName = process.env.EMAIL_FROM_NAME || 'RigMarket'
+  const apiKey = process.env.RESEND_API_KEY?.trim()
+  if (!apiKey) {
+    throw new MailError('RESEND_API_KEY is not set')
+  }
 
-  // Implicit TLS (Gmail: smtp.gmail.com:465).
-  const socket: net.Socket = await new Promise<net.Socket>((resolve, reject) => {
-    const s = tls.connect({ host, port, servername: host }, () => resolve(s))
-    s.once('error', reject)
+  const fromAddress =
+    process.env.EMAIL_FROM?.trim() ||
+    process.env.RESEND_FROM?.trim() ||
+    'noreply@rigmarket.store'
+  const fromName = process.env.EMAIL_FROM_NAME?.trim() || 'RigMarket'
+  const from = fromAddress.includes('<')
+    ? fromAddress
+    : `${fromName} <${fromAddress}>`
+
+  const res = await fetch(RESEND_API_URL, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${apiKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({
+      from,
+      to: [mail.to],
+      subject: mail.subject,
+      text: mail.text,
+      html: mail.html,
+    }),
   })
 
-  const c = new SmtpConn(socket)
-  try {
-    await c.reply([220])
-    await c.cmd(`EHLO rigmarket.local`, [250])
-    await c.cmd('AUTH LOGIN', [334])
-    await c.cmd(b64(user), [334])
-    await c.cmd(b64(pass), [235])
-    await c.cmd(`MAIL FROM:<${user}>`, [250])
-    await c.cmd(`RCPT TO:<${mail.to}>`, [250, 251])
-    await c.cmd('DATA', [354])
-    // Dot-stuff lines starting with "."
-    const body = buildMessage(user, fromName, mail).replace(/^\./gm, '..')
-    await c.cmd(`${body}\r\n.`, [250])
-    await c.cmd('QUIT', [221]).catch(() => {})
-  } finally {
-    c.socket.destroy()
+  if (!res.ok) {
+    const details = await res.text().catch(() => '')
+    throw new MailError(
+      `Resend error (${res.status}): ${details || res.statusText}`
+    )
   }
+
+  return res.json()
 }
 
 /** The verification email (bilingual so it works for every customer). */
